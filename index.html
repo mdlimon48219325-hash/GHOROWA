@@ -2,76 +2,117 @@
 <title>ঘরোয়া</title><style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b141a;color:#e9edef}
 header{background:#1f2c34;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
-h1{font-size:20px;margin:0}.role button{background:#00a884;color:#fff;border:0;border-radius:20px;padding:8px 14px;font-size:15px}
+h1{font-size:20px;margin:0}header button{background:#00a884;color:#fff;border:0;border-radius:20px;padding:8px 14px;font-size:15px}
 #chat{height:calc(100vh - 190px);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
-.msg{max-width:75%;padding:10px 14px;border-radius:12px;background:#1f2c34;align-self:flex-start}
+.msg{max-width:75%;padding:10px 14px;border-radius:12px;background:#1f2c34;align-self:flex-start;word-break:break-word}
 .msg.me{background:#005c4b;align-self:flex-end}.msg img{max-width:100%;border-radius:8px}
 #bar{display:flex;gap:8px;padding:12px;background:#1f2c34}
 #bar input[type=text]{flex:1;padding:12px;border-radius:24px;border:0;font-size:16px}
 #bar button{background:#00a884;color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px}
-#gallery{display:none;padding:16px}#gallery .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#gallery .cell{background:#1f2c34;border-radius:10px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;color:#8696a0;text-align:center;padding:8px}
-.note{color:#8696a0;font-size:14px;padding:0 16px}
+.screen{max-width:420px;margin:40px auto;padding:24px;text-align:center}
+.screen input{width:100%;padding:14px;margin:8px 0;border-radius:12px;border:0;font-size:17px}
+.screen button{width:100%;padding:14px;margin:8px 0;border-radius:12px;border:0;background:#00a884;color:#fff;font-size:17px}
+.screen .alt{background:#1f2c34}.err{color:#f66;min-height:20px}
+#gallery{display:none;padding:16px}.note{color:#8696a0;padding:0 16px}
 </style></head><body>
-<header><h1></h1><div class="role"></div></header>
-
-<div id="chat"></div>
-<div id="bar"><button onclick="document.getElementById('file').click()">＋</button>
-<input type="file" id="file" accept="image/*" hidden>
-<input type="text" id="text" placeholder="মেসেজ লিখুন">
-<button onclick="send()">➤</button></div>
+<div id="app"></div>
 <script>
-let role='home';
-const chat=document.getElementById('chat');
-function msgs(){return JSON.parse(localStorage.getItem('msgs')||'[]')}
-function render(){chat.innerHTML='';msgs().forEach(m=>{const d=document.createElement('div');
-d.className='msg'+(m.from===role?' me':'');d.innerHTML=m.img?'<img src="'+m.img+'">':m.text;chat.appendChild(d)});
-chat.scrollTop=chat.scrollHeight;
+const ROLE='home', API='https://ghorowa.drivevault-limon.workers.dev';
+const app=document.getElementById('app');
+const store={get k(){return JSON.parse(localStorage.getItem('ghorowa_'+ROLE)||'{}')},set k(v){localStorage.setItem('ghorowa_'+ROLE,JSON.stringify(v))}};
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function api(path,opt={}){const r=await fetch(API+path,{...opt,headers:{'Content-Type':'application/json',...(store.k.token?{Authorization:'Bearer '+store.k.token}:{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw j;return j}
+function screen(html){app.innerHTML='<div class="screen"><h1 style="font-size:34px">ঘরোয়া</h1>'+html+'</div>'}
+function authScreen(mode='register'){
+ screen(`<input id="name" placeholder="নিজের নাম" ${mode=='login'?'style="display:none"':''}>
+ <input id="email" type="email" placeholder="ইমেইল">
+ <input id="pass" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)">
+ <div class="err" id="err"></div>
+ <button onclick="doAuth('${mode}')">${mode=='register'?'অ্যাকাউন্ট তৈরি করুন':'লগইন করুন'}</button>
+ <button class="alt" onclick="authScreen('${mode=='register'?'login':'register'}')">${mode=='register'?'আগে অ্যাকাউন্ট আছে? লগইন করুন':'নতুন অ্যাকাউন্ট তৈরি করুন'}</button>`);
 }
-function push(m){const a=msgs();a.push(m);localStorage.setItem('msgs',JSON.stringify(a));render()}
-function send(){const t=document.getElementById('text');if(!t.value.trim())return;push({from:role,text:t.value});t.value=''}
-document.getElementById('text').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
-document.getElementById('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
-const r=new FileReader();r.onload=()=>push({from:role,img:r.result});r.readAsDataURL(f)});
-function toggleRole(){role=role==='admin'?'home':'admin';localStorage.setItem('role',role);
-document.getElementById('gallery').style.display='none';chat.style.display='flex';render()}
-function toggleGallery(){const g=document.getElementById('gallery');const open=g.style.display!=='block';
-g.style.display=open?'block':'none';chat.style.display=open?'none':'flex';
-document.getElementById('grid').innerHTML=Array.from({length:9},(_,i)=>'<div class="cell">ছবি '+(i+1)+'<br>(ডেমো)</div>').join('')}
-addEventListener('storage',render);render();
-</script>
-
-<div id="lock" style="position:fixed;inset:0;background:#0b141a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9;padding:24px">
-<div id="lockTitle" style="font-size:20px">পাসওয়ার্ড দিন</div>
-<input id="pw" type="password" placeholder="পাসওয়ার্ড" style="padding:14px;border-radius:12px;border:1px solid #2a3942;background:#1f2c34;color:#fff;font-size:18px;text-align:center;width:min(320px,90%)">
-<button onclick="checkPw()" style="background:#00a884;color:#fff;border:0;padding:13px 40px;border-radius:26px;font-size:17px">খুলুন</button>
-</div>
-<script>
-(function(){let saved=localStorage.getItem('appPassword');
-const title=document.getElementById('lockTitle');
-if(!saved)title.textContent='নতুন পাসওয়ার্ড সেট করুন';
-window.checkPw=()=>{const v=document.getElementById('pw').value;
-if(v.length<4){title.textContent='কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন';return}
-if(!saved){localStorage.setItem('appPassword',v);saved=v;title.textContent='পাসওয়ার্ড সেট হয়েছে, আবার দিন';document.getElementById('pw').value='';return}
-if(v===saved)document.getElementById('lock').style.display='none';
-else title.textContent='ভুল পাসওয়ার্ড, আবার চেষ্টা করুন'};
-window.resetPw=()=>{localStorage.removeItem('appPassword');saved=null;title.textContent='নতুন পাসওয়ার্ড সেট করুন';document.getElementById('otpBox').style.display='none'};
-})();
-</script>
-
-<div id="login" style="position:fixed;inset:0;background:#0b141a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:10;padding:24px">
-<div style="font-size:24px">ঘরোয়া</div>
-<input id="nm" placeholder="নিজের নাম" style="padding:14px;border-radius:12px;border:1px solid #2a3942;background:#1f2c34;color:#fff;font-size:18px;width:min(340px,90%)">
-<input id="gm" placeholder="জিমেইল" style="padding:14px;border-radius:12px;border:1px solid #2a3942;background:#1f2c34;color:#fff;font-size:18px;width:min(340px,90%)">
-<button onclick="doLogin()" style="background:#fff;color:#111;border:0;padding:13px 34px;border-radius:26px;font-size:17px">জিমেইল দিয়ে লগইন করুন</button></div>
-<script>
-(function(){const acc=JSON.parse(localStorage.getItem('account')||'null');
-if(acc){document.getElementById('login').style.display='none';document.querySelector('h1').textContent=acc.name}
-window.doLogin=()=>{const name=document.getElementById('nm').value.trim(),gmail=document.getElementById('gm').value.trim();
-if(!name||!gmail.includes('@'))return alert('নাম আর জিমেইল ঠিকমতো দিন');
-localStorage.setItem('account',JSON.stringify({name,gmail}));
-document.querySelector('h1').textContent=name;
-document.getElementById('login').style.display='none'};
-})();
-</script>
-</body></html>
+async function doAuth(mode){
+ const email=document.getElementById('email').value.trim(),password=document.getElementById('pass').value,name=document.getElementById('name').value.trim();
+ try{const r=await api('/auth/'+mode,{method:'POST',body:JSON.stringify({email,password,name,role:ROLE})});
+  store.k={...store.k,token:r.token,name:r.name,email:r.email};lockScreen(true);
+ }catch(e){document.getElementById('err').textContent=e.error=='already_bound'?'এই অ্যাপে আর অ্যাকাউন্ট খোলা যাবে না':e.error=='wrong_login'?'ইমেইল বা পাসওয়ার্ড ভুল':'হয়নি, আবার চেষ্টা করুন'}
+}
+function lockScreen(first){
+ const has=!!store.k.lock;
+ screen(`<p>${has?'পাসওয়ার্ড দিন':'অ্যাপের পাসওয়ার্ড সেট করুন'}</p>
+ <input id="lock" type="password" placeholder="পাসওয়ার্ড">
+ <div class="err" id="err"></div><button onclick="unlock()">খুলুন</button>`);
+}
+async function unlock(){
+ const p=document.getElementById('lock').value;if(p.length<4){document.getElementById('err').textContent='কমপক্ষে ৪ অক্ষর';return}
+ const h=b64(await crypto.subtle.digest('SHA-256',enc.encode(p)));
+ if(!store.k.lock){store.k={...store.k,lock:h}}
+ else if(store.k.lock!==h){document.getElementById('err').textContent='ভুল পাসওয়ার্ড';return}
+ chatScreen();
+}
+let sharedKey=null,lastId=0,pollTimer=null;
+async function ensureKeys(){
+ let s=store.k;
+ if(!s.priv){
+  const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+  s.priv=await crypto.subtle.exportKey('jwk',kp.privateKey);
+  s.pub=b64(await crypto.subtle.exportKey('raw',kp.publicKey));store.k=s;
+  await api('/messages',{method:'POST',body:JSON.stringify({kind:'key',ciphertext:s.pub,iv:''})});
+ }
+ const priv=await crypto.subtle.importKey('jwk',s.priv,{name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
+ return priv;
+}
+async function tryShared(priv,pubB64){
+ const pub=await crypto.subtle.importKey('raw',unb64(pubB64),{name:'ECDH',namedCurve:'P-256'},false,[]);
+ sharedKey=await crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function encryptText(t){const iv=crypto.getRandomValues(new Uint8Array(12));
+ const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},sharedKey,enc.encode(t));
+ return{ciphertext:b64(c),iv:b64(iv)}}
+async function decryptText(m){try{return dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(m.iv)},sharedKey,unb64(m.ciphertext)))}catch(e){return '🔒'}}
+function chatScreen(){
+ app.innerHTML=`<header><h1>${store.k.name||'ঘরোয়া'}</h1><div>${ROLE=='admin'?'<button onclick="gallery()">গ্যালারি</button> ':''}<button onclick="location.reload()">লক</button></div></header>
+ <div id="chat"></div><div id="gallery"><p class="note">বাড়ির ফোন যুক্ত হলে এখানে গ্যালারি দেখা যাবে।</p></div>
+ <div id="bar"><button onclick="document.getElementById('file').click()">＋</button>
+ <input type="file" id="file" accept="image/*" hidden>
+ <input type="text" id="text" placeholder="মেসেজ লিখুন">
+ <button onclick="send()">➤</button></div>`;
+ document.getElementById('file').onchange=sendPhoto;
+ document.getElementById('text').onkeydown=e=>{if(e.key=='Enter')send()};
+ startPoll();
+}
+function gallery(){const g=document.getElementById('gallery'),c=document.getElementById('chat');
+ const show=g.style.display!='block';g.style.display=show?'block':'none';c.style.display=show?'none':'flex'}
+function addMsg(text,me,img){const chat=document.getElementById('chat');if(!chat)return;
+ const d=document.createElement('div');d.className='msg'+(me?' me':'');
+ if(img){const i=document.createElement('img');i.src=img;d.appendChild(i)}else d.textContent=text;
+ chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+async function send(){const t=document.getElementById('text').value.trim();if(!t)return;
+ if(!sharedKey){alert('অন্য ফোনটা এখনো যুক্ত হয়নি');return}
+ const e=await encryptText(t);await api('/messages',{method:'POST',body:JSON.stringify({kind:'text',...e})});
+ document.getElementById('text').value='';poll()}
+async function sendPhoto(ev){const f=ev.target.files[0];if(!f||!sharedKey)return;
+ const buf=await f.arrayBuffer();const iv=crypto.getRandomValues(new Uint8Array(12));
+ const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},sharedKey,buf);
+ const up=await api('/photos',{method:'POST',body:JSON.stringify({data:b64(c)})});
+ const e=await encryptText(JSON.stringify({photo:up.id,iv:b64(iv),mime:f.type}));
+ await api('/messages',{method:'POST',body:JSON.stringify({kind:'photo',...e})});poll()}
+let privKey=null;
+async function poll(){
+ try{const r=await api('/messages?after='+lastId);
+  for(const m of r.messages){lastId=Math.max(lastId,m.id);
+   if(m.kind=='key'&&m.sender!=ROLE){await tryShared(privKey,m.ciphertext);continue}
+   if(m.kind=='key')continue;
+   if(!sharedKey)continue;
+   const t=await decryptText(m);
+   if(m.kind=='photo'){try{const meta=JSON.parse(t);const p=await api('/photos/'+meta.photo);
+     const buf=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(meta.iv)},sharedKey,unb64(p.data));
+     addMsg('',m.sender==ROLE,URL.createObjectURL(new Blob([buf],{type:meta.mime})))}catch(e){}}
+   else addMsg(t,m.sender==ROLE);
+  }}catch(e){}
+}
+async function startPoll(){privKey=await ensureKeys();await poll();pollTimer=setInterval(poll,3000)}
+if(store.k.token)lockScreen();else authScreen();
+</script></body></html>
